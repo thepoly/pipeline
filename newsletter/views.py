@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django.http import HttpResponse, HttpResponseForbidden
 from django.views import View
+from django.utils.crypto import constant_time_compare
 
 from .forms import SubscriptionForm
 from .models import Subscription, NewsletterSettings
@@ -26,7 +27,9 @@ class NewsletterView(View):
 class SubscriptionsView(View):
     def get(self, request):
         settings = NewsletterSettings.for_site(Site.find_for_request(request))
-        if request.GET.get("token") != settings.subscriptions_token:
+        token = request.GET.get("token") or ""
+        expected = settings.subscriptions_token or ""
+        if not expected or not constant_time_compare(token, expected):
             return HttpResponseForbidden()
         subscriptions = Subscription.objects.all()
         emails = (s.email for s in subscriptions)
